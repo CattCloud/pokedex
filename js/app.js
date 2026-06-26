@@ -1,7 +1,10 @@
 
-
-
+const mensaje = document.getElementById("mensaje");
+const spinner = document.getElementById("spinner");
 const contenedor = document.getElementById("resultado");
+
+
+
 
 function crearTarjeta(pokemon) {
   let { nombre, imagen, tipos } = pokemon;
@@ -37,11 +40,9 @@ function adaptarPokemon(data) {
     nombre: data.name,
     imagen: data.sprites?.front_default ?? "https://via.placeholder.com/96?text=?",
     tipos: data.types.map(t => t.type.name),  // [{type:{name:"electric"}}] → ["electric"]
-    stats:  data.stats.map(s => ({ nombre: s.stat.name, valor: s.base_stat }))  
+    stats: data.stats.map(s => ({ nombre: s.stat.name, valor: s.base_stat }))
   };
 }
-
-contenedor.innerHTML = `<p class="col-span-full text-center text-slate-500">Cargando…</p>`;
 
 
 let pokedex = [];   // aquí guardamos la rejilla cargada
@@ -50,14 +51,30 @@ let pokedex = [];   // aquí guardamos la rejilla cargada
 
 async function obtenerPokemon(idONombre) {
   const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${idONombre}`);
+  console.log(response.status);
+  console.log(response.ok); //FALSE --> NO HAY POKEMON
+  
+  if (!response.ok) {                                    // 404, 500, etc.
+    throw new Error(`No se encontró "${idONombre}"`);    // lanza un error propio
+  }
+
+
   return response.json();
 }
 
 async function cargarPokedex() {
-  const nombres = ["bulbasaur", "charmander", "squirtle", "pikachu", "jigglypuff", "gengar"];
-  const datos = await Promise.all(nombres.map(obtenerPokemon));   // varios en paralelo, con await
-  pokedex = datos.map(adaptarPokemon);
-  render(pokedex);
+  spinner.classList.remove("hidden");
+  try {
+    const nombres = ["bulbasaur", "charmander", "squirtle", "pikachu", "jigglypuff", "gengar"];
+    const datos = await Promise.all(nombres.map(obtenerPokemon));
+    pokedex = datos.map(adaptarPokemon);
+    render(pokedex);
+  } catch (error) {
+    mensaje.textContent = "No se pudo cargar la Pokédex.";
+    mensaje.classList.remove("hidden");
+  } finally {
+    spinner.classList.add("hidden");
+  }
 }
 
 cargarPokedex();
@@ -96,7 +113,7 @@ function mostrarResultado(pokemon) {
   contenedor.innerHTML = "";
   const tarjeta = crearTarjeta(pokemon);
 
-    // estadísticas (solo en el resultado de búsqueda)
+  // estadísticas (solo en el resultado de búsqueda)
   const stats = document.createElement("div");
   stats.className = "mt-2 text-left text-xs space-y-1";
   stats.innerHTML = pokemon.stats.map(s => `<div class="flex justify-between"><span class="capitalize">${s.nombre}</span><span class="font-semibold">${s.valor}</span></div>`).join("");
@@ -111,9 +128,22 @@ function mostrarResultado(pokemon) {
   contenedor.appendChild(tarjeta);
 }
 
+
+
+
+
 async function mostrarBusqueda(nombre) {
-  const pokemon = await buscarPokemon(nombre); //Me lo trae de la API y luego lo limpia
-  mostrarResultado(pokemon);
+  mensaje.classList.add("hidden"); 
+  spinner.classList.remove("hidden");
+  try {
+    const pokemon = await buscarPokemon(nombre); //Me lo trae de la API y luego lo limpia
+    mostrarResultado(pokemon);
+  } catch (error) {
+    mensaje.classList.remove("hidden"); 
+    mensaje.textContent = error.message;
+  }finally{
+      spinner.classList.add("hidden");
+  }
 }
 
 
